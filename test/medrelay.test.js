@@ -192,7 +192,10 @@ test('HTTP app, simulation endpoints, supply Q&A, reservation and receipt persis
   const file = path.join(dir, 'inventory.sqlite');
   const store = openStore(file);
   seed(store);
-  const server = createServer(store, { clock: () => start });
+  const server = createServer(store, {
+    clock: () => start,
+    auth: createAuth({ adminKey: '', operatorKey: '', viewerKey: '' })
+  });
   try {
     await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
     const url = 'http://127.0.0.1:' + server.address().port;
