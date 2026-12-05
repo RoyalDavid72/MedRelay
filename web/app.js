@@ -41,7 +41,7 @@ const statusLabel = {
   'insufficient-data': 'Needs demand'
 };
 
-let workspace = 'operations';
+let workspace = 'simulation';
 const sectionLabels = {
   intelligence: ['Dashboard', ''],
   records: ['Inventory', 'Review stock across facilities, manage records, and import CSV data.'],
@@ -120,7 +120,7 @@ function updateSessionChrome() {
 
   const showAdminSim = sessionInfo.authenticated && isAdmin();
   workspaceToggle.classList.toggle('hidden', !showAdminSim);
-  workspaceToggle.textContent = workspace === 'simulation' ? 'Return to operations' : 'Open simulation';
+  workspaceToggle.textContent = workspace === 'simulation' ? 'Turn off simulation' : 'Turn on simulation';
   for (const b of simButtons) b.classList.toggle('hidden', !showAdminSim || (b.id === 'reset-db' && workspace !== 'simulation'));
   workspaceLabel.classList.toggle('hidden', !sessionInfo.authenticated);
   workspaceLabel.className = (workspace === 'simulation' ? 'badge badge-warn' : 'badge badge-muted') + (sessionInfo.authenticated ? '' : ' hidden');
@@ -621,7 +621,7 @@ function reports() {
 
 function settings() {
   const scenarioActions = isAdmin()
-    ? '<div class="actions">' + button('Switch workspace', 'settings-workspace', 0) +
+    ? '<div class="actions">' + button(workspace === 'simulation' ? 'Turn off simulation' : 'Turn on simulation', 'settings-workspace', 0) +
       button('Load 3-Facility preset', 'load-three', 0) + button('Load Regional preset', 'load-regional', 0) +
       (workspace === 'simulation' ? button('Clear simulation records', 'settings-reset', 0, 'btn-danger') : '') + '</div>'
     : '<p class="muted">Simulation controls are available to admins only.</p>';
@@ -724,7 +724,7 @@ function selectWorkspace(target) {
 
 workspaceToggle.addEventListener('click', () => {
   void run(() => selectWorkspace(workspace === 'simulation' ? 'operations' : 'simulation'),
-    () => workspace === 'simulation' ? 'Simulation opened. Operational inventory is unchanged.' : 'Returned to operational inventory.');
+    () => workspace === 'simulation' ? 'Simulation turned on. Operational inventory is unchanged.' : 'Simulation turned off. Viewing operational inventory.');
 });
 
 function loadPreset(scenario, name) {
