@@ -8,7 +8,6 @@ const sessionPill = document.querySelector('#session-pill');
 const logoutBtn = document.querySelector('#logout-btn');
 const simButtons = [document.querySelector('#load-three'), document.querySelector('#load-regional'), document.querySelector('#reset-db')];
 const workspaceToggle = document.querySelector('#workspace-toggle');
-const workspaceLabel = document.querySelector('#workspace-label');
 const viewsNav = document.querySelector('#views');
 
 const labels = {
@@ -122,11 +121,6 @@ function updateSessionChrome() {
   workspaceToggle.classList.toggle('hidden', !showAdminSim);
   workspaceToggle.textContent = workspace === 'simulation' ? 'Turn off simulation' : 'Turn on simulation';
   for (const b of simButtons) b.classList.toggle('hidden', !showAdminSim || (b.id === 'reset-db' && workspace !== 'simulation'));
-  workspaceLabel.classList.toggle('hidden', !sessionInfo.authenticated);
-  workspaceLabel.className = (workspace === 'simulation' ? 'badge badge-warn' : 'badge badge-muted') + (sessionInfo.authenticated ? '' : ' hidden');
-  workspaceLabel.textContent = workspace === 'simulation'
-    ? 'Simulation workspace | Separate from operations. Data clears when the server restarts.'
-    : 'Operations workspace | Changes affect saved inventory.';
   viewsNav.classList.toggle('hidden', sessionInfo.authEnabled && !sessionInfo.authenticated);
 }
 

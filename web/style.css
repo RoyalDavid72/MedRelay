@@ -344,7 +344,6 @@ dialog::backdrop { background: rgba(15, 45, 48, 0.45); }
 @media print {
   .section-heading p { color: #37455a; }
   body:has(.report-summary) { color: #14233a; background: #fff; }
-  body:has(.report-summary) #workspace-label { color: #14233a; background: #fff; }
   body:has(.report-summary) #content > :not(.report-summary) { display: none; }
   .report-summary { color: #14233a; box-shadow: none; background: #fff; }
   .report-summary button { display: none !important; }
@@ -388,8 +387,7 @@ body { padding-left: var(--sidebar-width); min-height: 100vh; }
 .topbar { background: #0b172a; border-color: #263956; }
 .header-bar { min-height: 62px; }
 .topbar-title { color: #c0cee4; font-size: .84rem; font-weight: 700; }
-#workspace-label { margin-top: 14px; white-space: normal; }
-.hero { background: radial-gradient(ellipse at 78% 45%, #153b65, transparent 70%), linear-gradient(110deg, #101f38, #0b1830); border: 1px solid #294669; position: relative; overflow: hidden; margin-top: 9px; padding: clamp(20px, 3vw, 38px); }
+.hero { background: radial-gradient(ellipse at 78% 45%, #153b65, transparent 70%), linear-gradient(110deg, #101f38, #0b1830); border: 1px solid #294669; position: relative; overflow: hidden; margin-top: 20px; padding: clamp(20px, 3vw, 38px); }
 .hero-art { position: absolute; inset: 0 0 0 auto; width: min(46%, 470px); height: 100%; pointer-events: none; opacity: .62; }
 .hero-top { position: relative; }
 .hero-top > div:first-child { flex: 1 1 420px; }
