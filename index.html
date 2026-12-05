@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MedRelay | Last-Mile Medicine Supply Intelligence</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 16h5l2.5-7 4 14 2.5-7H25" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><strong>MedRelay</strong><small>Supply planning</small></div>
+    </div>
+    <p class="sidebar-label">WORKSPACE</p>
+    <nav aria-label="Workspace" id="views">
+      <button type="button" data-view="intelligence" aria-pressed="true"><span class="nav-icon" aria-hidden="true">&#9635;</span> Dashboard</button>
+      <button type="button" data-view="records" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#9638;</span> Inventory</button>
+      <button type="button" data-view="predictions" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#8599;</span> Predictions</button>
+      <button type="button" data-view="transfers" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#8644;</span> Redistribution</button>
+      <button type="button" data-view="procurement" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#9719;</span> Procurement</button>
+      <button type="button" data-view="reports" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#9636;</span> Reports</button>
+      <button type="button" data-view="settings" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#9881;</span> Settings</button>
+    </nav>
+  </aside>
+  <header class="topbar">
+    <div class="shell header-bar">
+      <span class="topbar-title">Supply network</span>
+      <div class="sim-actions" aria-label="Simulation presets">
+        <span id="session-pill" class="badge badge-muted">Local mode</span>
+        <button type="button" id="workspace-toggle" class="btn-subtle hidden">Open simulation</button>
+        <button type="button" id="load-three" class="btn-subtle hidden">Load 3-Facility Scenario</button>
+        <button type="button" id="load-regional" class="btn-subtle hidden">Load Regional Network</button>
+        <button type="button" id="reset-db" class="btn-ghost hidden">Reset simulation</button>
+        <button type="button" id="logout-btn" class="btn-ghost hidden">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <p id="workspace-label" class="badge badge-muted hidden" role="status"></p>
+    <section class="hero" id="hero">
+      <svg class="hero-art" viewBox="0 0 410 240" fill="none" aria-hidden="true">
+        <g stroke="#3778ae" opacity=".5">
+          <circle cx="266" cy="113" r="67"/><circle cx="266" cy="113" r="94"/><circle cx="266" cy="113" r="122"/>
+          <path d="M62 88h77l29 25h183l28 22M123 165h62l22-24m90-68 32-33h60M275 178v40h97M168 31v53"/>
+          <circle cx="138" cy="88" r="3" fill="#4fd3ff"/><circle cx="123" cy="165" r="3" fill="#4fd3ff"/><circle cx="329" cy="40" r="4" fill="#4fd3ff"/><circle cx="372" cy="218" r="4" fill="#4fd3ff"/>
+        </g>
+        <g transform="translate(226 33) rotate(13 40 78)" stroke="#76d9ff" stroke-width="2">
+          <rect x="22" y="11" width="50" height="19" rx="5" fill="#173d67"/>
+          <path d="M27 30v14L13 56v91c0 8 6 14 14 14h40c8 0 14-6 14-14V56L67 44V30" fill="#102f54"/>
+          <path d="M14 77h66v50H14z" fill="#1a5279"/>
+          <path d="M35 102h24m-12-12v24" stroke-width="5" stroke-linecap="round"/>
+          <path d="M27 137h38M33 17v7m9-7v7m10-7v7m9-7v7" opacity=".55"/>
+        </g>
+      </svg>
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">LAST-MILE SUPPLY INTELLIGENCE</p>
+          <h1>Prevent essential medicine <span>stockouts</span> before they happen.</h1>
+          <p class="hero-sub">Predict facility shortages, salvage expiring stock, and coordinate inter-facility transfers and procurement before supplies run out.</p>
+        </div>
+        <div id="risk-badge-box" class="risk-box" aria-live="polite"></div>
+      </div>
+    </section>
+    <div id="section-heading" class="section-heading hidden"><h1 id="section-title" tabindex="-1"></h1><p id="section-subtitle"></p></div>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="content" aria-label="Current workspace" aria-busy="true">Loading…</section>
+  </main>
+  <dialog id="slip-dialog" aria-labelledby="slip-title">
+    <div id="slip-body"></div>
+  </dialog>
+</body>
+</html>

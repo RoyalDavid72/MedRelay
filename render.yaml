@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: medrelay
+    runtime: node
+    plan: free
+    buildCommand: "npm test"
+    startCommand: "npm start"
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: MEDRELAY_DB
+        value: /tmp/inventory.sqlite
+      - key: MEDRELAY_AUTO_SEED
+        value: three-facility
+      - key: MEDRELAY_ADMIN_KEY
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
