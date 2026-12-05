@@ -17,9 +17,5 @@ services:
         value: /tmp/inventory.sqlite
       - key: MEDRELAY_AUTO_SEED
         value: three-facility
-      - key: MEDRELAY_ADMIN_KEY
-        generateValue: true
-      - key: SESSION_SECRET
-        generateValue: true
-      - key: COOKIE_SECURE
+      - key: MEDRELAY_OPEN_ACCESS
         value: "true"

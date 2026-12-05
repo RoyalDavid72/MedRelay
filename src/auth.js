@@ -25,9 +25,10 @@ function parseCookies(header) {
 }
 
 function createAuth(config = {}) {
-  const adminKey = (config.adminKey ?? process.env.MEDRELAY_ADMIN_KEY ?? '').trim();
-  const operatorKey = (config.operatorKey ?? process.env.MEDRELAY_OPERATOR_KEY ?? '').trim();
-  const viewerKey = (config.viewerKey ?? process.env.MEDRELAY_VIEWER_KEY ?? '').trim();
+  const openAccess = config.openAccess ?? process.env.MEDRELAY_OPEN_ACCESS === 'true';
+  const adminKey = openAccess ? (config.adminKey ?? '').trim() : (config.adminKey ?? process.env.MEDRELAY_ADMIN_KEY ?? '').trim();
+  const operatorKey = openAccess ? (config.operatorKey ?? '').trim() : (config.operatorKey ?? process.env.MEDRELAY_OPERATOR_KEY ?? '').trim();
+  const viewerKey = openAccess ? (config.viewerKey ?? '').trim() : (config.viewerKey ?? process.env.MEDRELAY_VIEWER_KEY ?? '').trim();
   const enabled = Boolean(adminKey || operatorKey || viewerKey);
   const secret = (config.sessionSecret ?? process.env.SESSION_SECRET ?? '').trim() ||
     crypto.createHash('sha256').update([adminKey, operatorKey, viewerKey, 'medrelay-session'].join('|')).digest('hex');

@@ -298,7 +298,7 @@ if (require.main === module) {
   const dbPath = path.resolve(process.env.MEDRELAY_DB || path.join(__dirname, '.data', 'inventory.sqlite'));
   const port = Number(process.env.PORT || 4177);
   const host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
-  if (process.env.NODE_ENV === 'production' || !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+  if (process.env.MEDRELAY_OPEN_ACCESS !== 'true' && (process.env.NODE_ENV === 'production' || !['127.0.0.1', '::1', 'localhost'].includes(host))) {
     const adminKey = (process.env.MEDRELAY_ADMIN_KEY || '').trim();
     const sessionSecret = (process.env.SESSION_SECRET || '').trim();
     if (adminKey.length < 24 || /^(change-me|replace-with)/i.test(adminKey) ||

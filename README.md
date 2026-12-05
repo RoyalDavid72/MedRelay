@@ -119,9 +119,7 @@ MedRelay is configured for **Render** via [render.yaml](render.yaml) on the `fre
 | `HOST` | `0.0.0.0` |
 | `PORT` | Assigned automatically by Render (`4177` locally) |
 | `MEDRELAY_DB` | `/tmp/inventory.sqlite` on Render free tier (`.data/inventory.sqlite` locally) |
-| `MEDRELAY_ADMIN_KEY` | Auto-generated in [render.yaml](render.yaml); at least 24 characters |
-| `SESSION_SECRET` | Auto-generated in [render.yaml](render.yaml); at least 32 characters |
-| `COOKIE_SECURE` | `true` with HTTPS |
+| `MEDRELAY_OPEN_ACCESS` | `true` on Render to disable login (`false`/unset enables key-based auth) |
 | `MEDRELAY_AUTO_SEED` | Optional: `three-facility` or `regional-network`. Seeds Simulation only. |
 
 See [.env.example](.env.example) for optional operator/viewer credentials and host/origin settings. Set actual secrets in the Render dashboard, not in Git.

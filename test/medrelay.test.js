@@ -18,7 +18,7 @@ test('production rejects missing or placeholder credentials before opening stora
   for (const adminKey of ['', 'change-me-admin-key-is-not-secret']) {
     const result = spawnSync(process.execPath, [path.join(__dirname, '..', 'server.js')], {
       env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '0',
-        MEDRELAY_ADMIN_KEY: adminKey, SESSION_SECRET: 'test-only-credential-not-for-deployment',
+        MEDRELAY_OPEN_ACCESS: '', MEDRELAY_ADMIN_KEY: adminKey, SESSION_SECRET: 'test-only-credential-not-for-deployment',
         MEDRELAY_DB: path.join(os.tmpdir(), 'medrelay-no-write-' + process.pid + '.sqlite') },
       encoding: 'utf8',
       timeout: 5000
@@ -27,6 +27,21 @@ test('production rejects missing or placeholder credentials before opening stora
     assert.equal(result.status, 1);
     assert.match(result.stderr, /requires MEDRELAY_ADMIN_KEY/);
     assert.equal(fs.existsSync(path.join(os.tmpdir(), 'medrelay-no-write-' + process.pid + '.sqlite')), false);
+  }
+});
+
+test('MEDRELAY_OPEN_ACCESS=true disables login even when env keys exist', () => {
+  const prevOpen = process.env.MEDRELAY_OPEN_ACCESS;
+  const prevAdmin = process.env.MEDRELAY_ADMIN_KEY;
+  process.env.MEDRELAY_OPEN_ACCESS = 'true';
+  process.env.MEDRELAY_ADMIN_KEY = 'some-env-admin-key-that-should-be-ignored';
+  try {
+    const auth = createAuth();
+    assert.equal(auth.enabled, false);
+    assert.equal(auth.authenticate({ headers: {} }).role, 'admin');
+  } finally {
+    if (prevOpen === undefined) delete process.env.MEDRELAY_OPEN_ACCESS; else process.env.MEDRELAY_OPEN_ACCESS = prevOpen;
+    if (prevAdmin === undefined) delete process.env.MEDRELAY_ADMIN_KEY; else process.env.MEDRELAY_ADMIN_KEY = prevAdmin;
   }
 });
 
