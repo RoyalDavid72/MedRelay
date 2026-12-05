@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { openStore, today, plus } = require('../src/data');
-const { analyze, forecast } = require('../src/planner');
+const { analyze, forecast, project } = require('../src/planner');
 const { loadScenario, clearStore } = require('../src/scenarios');
 const { answerQuestion } = require('../src/copilot');
 const { createAuth } = require('../src/auth');
@@ -102,6 +102,30 @@ test('trained trend forecast wins when it improves on both baselines', () => {
   assert.ok(f.models.trainedMAE < Math.min(f.models.movingAverageMAE, f.models.weekdayMAE));
   assert.ok(Math.abs(f.predict(start) - 59) <= 2);
   assert.equal(forecast(rows.slice(-30), start).models.trainedMAE, null);
+});
+
+test('projection uses older stock first and does not consume trial lots on an expiry tie', () => {
+  const day2 = plus(start, 1);
+  const day3 = plus(start, 2);
+  const group = {
+    stock: [{ lot: 'LATE', expiry: day3, quantity: 3 }, { lot: 'EARLY', expiry: start, quantity: 2 }],
+    incoming: [{ lot: 'DELIVERY', arrival: day2, expiry: day2, quantity: 3 }],
+    f: { predict: () => 2 }
+  };
+  const original = JSON.stringify(group);
+  const plan = project(group, start, 3, {
+    arrival: { lot: 'TRIAL', arrival: day2, expiry: day2, quantity: 2, trial: true }
+  });
+  assert.deepEqual(plan.rows.map(r => r.remaining), [3, 3, 0]);
+  assert.equal(plan.unmet, 0);
+  assert.equal(plan.transferUsed, 0);
+  assert.deepEqual(plan.expired, [
+    { lot: 'DELIVERY', expiry: day2, quantity: 1 },
+    { lot: 'TRIAL', expiry: day2, quantity: 2 },
+    { lot: 'LATE', expiry: day3, quantity: 1 }
+  ]);
+  assert.deepEqual(plan.endingLots, []);
+  assert.equal(JSON.stringify(group), original);
 });
 
 test('future preview consumes stock, ages batches, and counts arrivals only once', () => {

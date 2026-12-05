@@ -7,17 +7,32 @@ const mean = xs => (xs.length ? sum(xs) / xs.length : 0);
 const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const key = (f, p) => f + '|' + p;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+const compareLots = (a, b) => a.expiry.localeCompare(b.expiry) || Number(Boolean(a.trial)) - Number(Boolean(b.trial));
+
+function indexBy(rows, getKey) {
+  const index = new Map();
+  for (const row of rows) {
+    const id = getKey(row);
+    const bucket = index.get(id);
+    if (bucket) bucket.push(row);
+    else index.set(id, [row]);
+  }
+  return index;
+}
 
 function forecast(history, start, { useTrained = true } = {}) {
+  const historyStart = plus(start, -90);
+  const freshStart = plus(start, -14);
   const observations = history
-    .filter(x => x.date < start && x.date >= plus(start, -90))
+    .filter(x => x.date < start && x.date >= historyStart)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const fresh = observations.filter(x => x.date >= plus(start, -14));
+  const fresh = observations.filter(x => x.date >= freshStart);
   if (fresh.length < 3) return null;
 
   const base = rows => mean(rows.slice(-7).map(r => r.quantity));
   const weekly = (rows, day) => {
-    const same = rows.filter(r => weekday(r.date) === weekday(day)).slice(-8);
+    const targetWeekday = weekday(day);
+    const same = rows.filter(r => weekday(r.date) === targetWeekday).slice(-8);
     return same.length >= 2 ? mean(same.map(r => r.quantity)) : base(rows);
   };
 
@@ -54,12 +69,20 @@ function forecast(history, start, { useTrained = true } = {}) {
   const priorAvg = prior14.length >= 3 ? mean(prior14) : recentAvg;
   const trendPct = priorAvg > 0 ? Math.round(((recentAvg - priorAvg) / priorAvg) * 100) : 0;
 
+  // The same forecast is reused by donor, recipient and procurement projections.
+  const predictions = new Map();
   return {
     method: learned ? 'Regularized trend and weekday model' : useWeekly ? 'Weekday demand model' : '7-observation moving average',
     observations: observations.length,
     models,
     trendPct,
-    predict: d => learned ? learned(d) : Math.max(0, Math.round(useWeekly ? weekly(observations, d) : base(observations)))
+    predict(date) {
+      if (!predictions.has(date)) {
+        const units = learned ? learned(date) : Math.max(0, Math.round(useWeekly ? weekly(observations, date) : recentAvg));
+        predictions.set(date, units);
+      }
+      return predictions.get(date);
+    }
   };
 }
 
@@ -68,7 +91,10 @@ function project(group, start, days, { remove, arrival, demandMultiplier = 1 } =
     ...b,
     quantity: b.quantity - (remove?.lot === b.lot && (!remove.expiry || remove.expiry === b.expiry) ? remove.quantity : 0)
   }));
-  const incoming = arrival ? [...group.incoming, arrival] : group.incoming;
+  const incoming = indexBy(arrival ? [...group.incoming, arrival] : group.incoming, x => x.arrival);
+  // FEFO order only changes when a shipment adds new lots. Keep original lot
+  // order separately for the expiry report and the returned inventory snapshot.
+  const fefo = [...lots].sort(compareLots);
   const expired = lots
     .filter(b => b.expiry < start && b.quantity > 0)
     .map(b => ({ lot: b.lot, expiry: b.expiry, quantity: b.quantity }));
@@ -77,23 +103,28 @@ function project(group, start, days, { remove, arrival, demandMultiplier = 1 } =
 
   for (let d = 0; d < days; d++) {
     const date = plus(start, d);
-    for (const x of incoming) {
-      if (x.arrival === date) lots.push({ ...x });
+    const arrivals = incoming.get(date);
+    if (arrivals) {
+      const newLots = arrivals.map(x => ({ ...x }));
+      lots.push(...newLots);
+      fefo.push(...newLots);
+      fefo.sort(compareLots);
     }
     let unmet = Math.max(0, Math.round(group.f.predict(date) * demandMultiplier));
     const demand = unmet;
 
-    for (const b of lots
-      .filter(b => b.expiry >= date)
-      .sort((a, b) => a.expiry.localeCompare(b.expiry) || (a.trial ? 1 : 0) - (b.trial ? 1 : 0))) {
+    for (const b of fefo) {
+      if (b.expiry < date) continue;
       const use = Math.min(b.quantity, unmet);
       b.quantity -= use;
       unmet -= use;
       if (b.trial) transferUsed += use;
     }
 
+    let remaining = 0;
     for (const b of lots) {
-      if (b.expiry === date && b.quantity > 0) {
+      if (b.expiry > date) remaining += b.quantity;
+      else if (b.expiry === date && b.quantity > 0) {
         expired.push({ lot: b.lot, expiry: b.expiry, quantity: b.quantity });
         b.quantity = 0;
       }
@@ -103,7 +134,7 @@ function project(group, start, days, { remove, arrival, demandMultiplier = 1 } =
       date,
       demand,
       unmet,
-      remaining: sum(lots.filter(b => b.expiry > date).map(b => b.quantity))
+      remaining
     });
   }
 
@@ -123,10 +154,7 @@ function diffDays(from, to) {
 
 function evaluateDonors(alert, targetGroup, before, groups, facilities, routes, start, days, demandMultiplier, transitOffset) {
   const results = [];
-  const routeMap = new Map();
-  for (const r of routes) {
-    if (r.to === alert.facility) routeMap.set(r.from, r);
-  }
+  const routeMap = new Map(routes.map(r => [r.from, r]));
 
   for (const fac of facilities) {
     if (fac.code === alert.facility) continue;
@@ -375,11 +403,14 @@ function analyze(s, start, days = 14, focus, options = {}) {
   const alerts = [];
   const proposals = [];
   const projected = new Map();
+  const routesByTarget = indexBy(s.routes, r => r.to);
   const expiryHorizon = Math.max(days, 30);
+  const expiryCutoff = plus(start, 30);
 
   for (const g of groups.values()) {
+    const firstExpiryRow = expiry.length;
     for (const b of [...g.stock, ...(g.previewExpired ?? [])]) {
-      if (b.quantity && b.expiry <= plus(start, 30)) {
+      if (b.quantity && b.expiry <= expiryCutoff) {
         const dExp = diffDays(start, b.expiry);
         expiry.push({
           facility: g.facility,
@@ -403,12 +434,15 @@ function analyze(s, start, days = 14, focus, options = {}) {
     }
 
     const p = project(g, start, days, { demandMultiplier });
-    const p30 = days >= expiryHorizon ? p : project(g, start, expiryHorizon, { demandMultiplier });
     projected.set(key(g.facility, g.product), p);
 
-    for (const row of expiry.filter(x => x.facility === g.facility && x.product === g.product && x.daysToExpiry >= 0)) {
-      row.projectedWaste = sum(p30.expired.filter(x => x.lot === row.lot && x.expiry === row.expiry).map(x => x.quantity));
-      row.wasteAfterProposals = row.projectedWaste;
+    const expiryRows = expiry.slice(firstExpiryRow).filter(row => row.daysToExpiry >= 0);
+    if (expiryRows.length) {
+      const p30 = days === expiryHorizon ? p : project(g, start, expiryHorizon, { demandMultiplier });
+      for (const row of expiryRows) {
+        row.projectedWaste = sum(p30.expired.filter(x => x.lot === row.lot && x.expiry === row.expiry).map(x => x.quantity));
+        row.wasteAfterProposals = row.projectedWaste;
+      }
     }
 
     const avgDailyDemand = Number(mean(p.rows.map(r => r.demand)).toFixed(2));
@@ -437,7 +471,8 @@ function analyze(s, start, days = 14, focus, options = {}) {
   for (const a of alerts) {
     const g = group(a.facility, a.product);
     const before = project(g, start, days, { demandMultiplier });
-    a.evaluatedDonors = evaluateDonors(a, g, before, groups, s.facilities || [], s.routes, start, days, demandMultiplier, transitOffset);
+    const routes = routesByTarget.get(a.facility) ?? [];
+    a.evaluatedDonors = evaluateDonors(a, g, before, groups, s.facilities || [], routes, start, days, demandMultiplier, transitOffset);
     if (!before.unmet) continue;
 
     // Iteratively match best donor lots until shortage is closed or no eligible transfer exists
@@ -446,7 +481,7 @@ function analyze(s, start, days = 14, focus, options = {}) {
     while (current.unmet > 0 && safety < 10) {
       safety++;
       let best = null;
-      for (const route of s.routes.filter(r => r.to === a.facility)) {
+      for (const route of routes) {
         const source = groups.get(key(route.from, a.product));
         const transitDays = Math.max(1, route.days + transitOffset);
         const arrival = plus(start, transitDays);
@@ -509,7 +544,7 @@ function analyze(s, start, days = 14, focus, options = {}) {
       current = project(g, start, days, { demandMultiplier });
     }
 
-    const after = project(g, start, days, { demandMultiplier });
+    const after = current;
     a.remainingAfterProposal = after.unmet;
     a.afterTimeline = after.rows;
     if (g.policy) {
@@ -524,13 +559,14 @@ function analyze(s, start, days = 14, focus, options = {}) {
     }
   }
 
-  // Update post-proposal expiry waste and assign recommended inventory actions
+  // Reuse the same final expiry projection for every lot in a facility/product pair.
+  const finalExpiry = new Map();
   for (const row of expiry) {
     if (row.daysToExpiry < 0) continue;
     const g = groups.get(key(row.facility, row.product));
     if (g?.f) {
-      const p30After = project(g, start, expiryHorizon, { demandMultiplier });
-      row.wasteAfterProposals = sum(p30After.expired.filter(x => x.lot === row.lot && x.expiry === row.expiry).map(x => x.quantity));
+      if (!finalExpiry.has(g)) finalExpiry.set(g, project(g, start, expiryHorizon, { demandMultiplier }).expired);
+      row.wasteAfterProposals = sum(finalExpiry.get(g).filter(x => x.lot === row.lot && x.expiry === row.expiry).map(x => x.quantity));
     }
     const matchingProposals = proposals.filter(p => p.from === row.facility && p.product === row.product && p.lot === row.lot);
     if (matchingProposals.length) {
@@ -562,7 +598,7 @@ function analyze(s, start, days = 14, focus, options = {}) {
     const proposedInQty = sum(proposals.filter(p => p.to === g.facility && p.product === g.product).map(p => p.quantity));
     const proposedOutQty = sum(proposals.filter(p => p.from === g.facility && p.product === g.product).map(p => p.quantity));
     const earliestExpiry = usableLots[0]?.expiry ?? null;
-    const expiringWithin30 = sum(usableLots.filter(b => b.expiry <= plus(start, 30)).map(b => b.quantity));
+    const expiringWithin30 = sum(usableLots.filter(b => b.expiry <= expiryCutoff).map(b => b.quantity));
 
     let avgDailyDemand = null;
     let daysOfCover = null;
@@ -570,7 +606,7 @@ function analyze(s, start, days = 14, focus, options = {}) {
     let firstShort = null;
 
     if (g.f) {
-      const baseProj = projected.get(key(g.facility, g.product)) || project(g, start, days, { demandMultiplier });
+      const baseProj = projected.get(key(g.facility, g.product));
       avgDailyDemand = Number(mean(baseProj.rows.map(r => r.demand)).toFixed(2));
       daysOfCover = avgDailyDemand > 0 ? Number((onHand / avgDailyDemand).toFixed(1)) : onHand > 0 ? 99 : 0;
       firstShort = baseProj.firstShort;
