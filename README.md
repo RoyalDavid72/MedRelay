@@ -37,7 +37,7 @@ cd MedRelay
 npm start
 ```
 
-Open [http://127.0.0.1:4177](http://127.0.0.1:4177). MedRelay opens in **Simulation** when you have admin or open-local access. Click **Load 3-Facility Scenario** if it is empty. The header labels the active workspace. Use **Light mode** to switch themes; the choice stays on your browser. On phones, use **Menu** to open workspace sections and **Settings** to load or reset simulation presets. **Turn off simulation** opens **Operations**, which starts empty on a fresh installation.
+Open [http://127.0.0.1:4177](http://127.0.0.1:4177). MedRelay opens in **Simulation** when you have admin or open-local access. Click **Load 3-Facility Scenario** if it is empty. The header labels the active workspace. Use the sun/moon switch at the bottom of the sidebar to change themes; your choice stays in your browser. On phones, open **Menu** to find the switch and workspace sections and **Settings** to load or reset simulation presets. **Turn off simulation** opens **Operations**, which starts empty on a fresh installation.
 
 ## Walkthrough
 

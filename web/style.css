@@ -375,7 +375,8 @@ dialog::backdrop { background: rgba(15, 45, 48, 0.45); }
 }
 body { padding-left: var(--sidebar-width); min-height: 100vh; }
 .shell { max-width: 1660px; padding-inline: clamp(14px, 2.5vw, 36px); }
-.sidebar { position: fixed; z-index: 12; inset: 0 auto 0 0; width: var(--sidebar-width); background: #071122; border-right: 1px solid #233855; padding: 26px 14px; overflow-y: auto; }
+.sidebar { display: flex; flex-direction: column; position: fixed; z-index: 12; inset: 0 auto 0 0; width: var(--sidebar-width); background: #071122; border-right: 1px solid #233855; padding: 26px 14px; overflow-y: auto; }
+.sidebar > * { flex-shrink: 0; }
 .sidebar .brand { padding: 0 6px; }
 .sidebar .brand strong { font-size: 1.24rem; line-height: 1.2; }
 .sidebar .brand small { font-size: .78rem; }
@@ -482,9 +483,34 @@ dialog { background: #101e34; color: var(--ink); }
 
 /* Appearance controls */
 .workspace-menu { display: none; }
-.theme-switch { display: inline-flex; align-items: center; gap: .4em; }
-.theme-switch span { font-size: 1.1em; line-height: 1; }
-.theme-switch[aria-pressed="true"] { color: #074589; background: #dceeff; border-color: #a1c5e8; }
+.sidebar-footer { margin-top: auto; padding-top: 14px; }
+button.theme-switch {
+  width: 100%; min-height: 54px; padding: 7px 9px 7px 11px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  text-align: left; color: var(--ink); background: #101e34; border: 1px solid #2b4262; border-radius: 12px;
+}
+button.theme-switch:hover:not(:disabled) { background: #172b47; border-color: #5278a2; }
+.theme-copy { display: grid; gap: 3px; line-height: 1.15; }
+.theme-caption { color: var(--muted); font-size: .67rem; font-weight: 600; letter-spacing: .04em; }
+.theme-name { font-size: .88rem; font-weight: 750; }
+.theme-track {
+  display: flex; align-items: center; flex: 0 0 53px; height: 29px; padding: 2px;
+  border: 1px solid #566b9b; border-radius: 99px;
+  background: radial-gradient(circle at 81% 37%, #b6c9ff 1px, transparent 1.5px),
+              radial-gradient(circle at 69% 69%, #b6c9ff 1px, transparent 1.5px), #1c294d;
+}
+.theme-thumb {
+  display: grid; place-items: center; flex: 0 0 23px; height: 23px; border-radius: 50%;
+  color: #e5ebff; background: #344c83;
+  transition: transform 180ms ease;
+}
+.theme-day, .theme-switch[aria-pressed="true"] .theme-night { display: none; }
+.theme-switch[aria-pressed="true"] .theme-day { display: block; }
+.theme-switch[aria-pressed="true"] .theme-track {
+  background: linear-gradient(90deg, #fce3a0, #fff0bd); border-color: #c5852a;
+}
+.theme-switch[aria-pressed="true"] .theme-thumb { transform: translateX(23px); color: #734409; background: #fff9e5; }
+@media (prefers-reduced-motion: reduce) { .theme-thumb { transition: none; } }
 
 :root[data-theme="light"] {
   color-scheme: light;
@@ -521,7 +547,8 @@ dialog { background: #101e34; color: var(--ink); }
 [data-theme="light"] button.primary, [data-theme="light"] button.primary:hover:not(:disabled) { background: #174f91; color: #fff; border-color: #174f91; }
 [data-theme="light"] button.btn-subtle, [data-theme="light"] button.btn-ghost { background: #f2f7fc; border-color: #a4bdd7; color: #264c73; }
 [data-theme="light"] button.btn-danger { background: var(--warn-soft); border-color: #d69fae; color: var(--warn); }
-[data-theme="light"] button.theme-switch[aria-pressed="true"] { background: #dceeff; color: #074589; border-color: #7aa9d7; }
+[data-theme="light"] button.theme-switch { background: #f4f8fd; border-color: #b8cde4; }
+[data-theme="light"] button.theme-switch:hover:not(:disabled) { background: #eaf3fd; border-color: #608db8; }
 [data-theme="light"] .badge-muted { background: #e7eff8; color: #37516e; }
 [data-theme="light"] .panel { box-shadow: 0 8px 20px #244a7210; }
 [data-theme="light"] :is(.subpanel, .sim-bar, .copilot-reply, .chart-wrap, .proposal-card) { background: #f5f9fe; }
@@ -557,6 +584,8 @@ dialog { background: #101e34; color: var(--ink); }
   .workspace-menu { display: inline-flex; gap: .4em; align-items: center; min-height: 44px; }
   #views { grid-column: 1 / -1; display: none; margin-top: 4px; }
   #views.mobile-open { display: grid; }
+  .sidebar-footer { grid-column: 1 / -1; display: none; padding-top: 4px; }
+  #views.mobile-open + .sidebar-footer { display: block; }
   #views button, .sim-actions button, .sim-bar select { min-height: 44px; }
   .sim-actions { width: 100%; gap: 7px; }
   .sim-actions .badge { white-space: normal; }
