@@ -37,7 +37,7 @@ cd MedRelay
 npm start
 ```
 
-Open [http://127.0.0.1:4177](http://127.0.0.1:4177). The **Operations** workspace starts empty on a fresh installation. Click **Load 3-Facility Scenario** to open the separate **Simulation** workspace with synthetic data.
+Open [http://127.0.0.1:4177](http://127.0.0.1:4177). MedRelay opens in **Simulation** when you have admin or open-local access. Click **Load 3-Facility Scenario** if it is empty. The header labels the active workspace. Use **Light mode** to switch themes; the choice stays on your browser. On phones, use **Menu** to open workspace sections and **Settings** to load or reset simulation presets. **Turn off simulation** opens **Operations**, which starts empty on a fresh installation.
 
 ## Walkthrough
 
@@ -49,7 +49,7 @@ Open [http://127.0.0.1:4177](http://127.0.0.1:4177). The **Operations** workspac
 | **04 · Replenish** | **Procurement** → reorder recommendations and **Uncovered gap** | See what is recommended for purchase and what would still be short before a supplier can deliver. |
 | **05 · Explain** | **Reports** → supply planning summary | See the reasoning behind shortages and recommendations, plus a printable summary and audit trail. |
 
-> In a fixed-date run of the bundled scenario, proposed transfers covered **78 of 78 projected unmet units** at normal travel times. Adding four days of delay cut that to **16 of 78**, leaving **62** uncovered. This is a synthetic result; loading the preset on a different date can change the numbers.
+> In a fixed-date run of the bundled scenario, proposed transfers covered **78 of 78 projected unmet units** at normal travel times. Adding four days of delay cut that to **16 of 78**, leaving **62** uncovered. This is a synthetic result; loading the preset on a different date can change the numbers. The fixed-date comparison (2026-12-05) is checked by `npm test`.
 
 ## What’s inside
 
@@ -127,4 +127,4 @@ See [.env.example](.env.example) for optional operator/viewer credentials and ho
 - **Operations** uses SQLite. On Render's free tier, the filesystem is ephemeral and resets whenever the instance sleeps or restarts; attach a paid Render disk and set `MEDRELAY_DB=/data/inventory.sqlite` if you need Operations data to persist across restarts.
 - **Simulation** is admin-only and shared by admins on the same server. It resets on restart, never writes to Operations, and creates slips marked not valid for authorization.
 
-Use synthetic data for public evaluation and never commit credentials, database files, or exports of real inventory.
+Use only synthetic data on the open Render instance. The scenario is shared across visitors, so reload the preset before presenting if someone has changed it. Never commit credentials, database files, or exports of real inventory.

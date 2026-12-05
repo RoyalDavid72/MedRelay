@@ -8,7 +8,35 @@ const sessionPill = document.querySelector('#session-pill');
 const logoutBtn = document.querySelector('#logout-btn');
 const simButtons = [document.querySelector('#load-three'), document.querySelector('#load-regional'), document.querySelector('#reset-db')];
 const workspaceToggle = document.querySelector('#workspace-toggle');
+const workspacePill = document.querySelector('#workspace-pill');
 const viewsNav = document.querySelector('#views');
+const themeSwitch = document.querySelector('#theme-switch');
+const workspaceMenu = document.querySelector('#workspace-menu');
+const themeKey = 'medrelay-theme';
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeSwitch.setAttribute('aria-pressed', String(theme === 'light'));
+}
+
+try { setTheme(localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark'); }
+catch { setTheme('dark'); }
+themeSwitch.addEventListener('click', () => {
+  const theme = themeSwitch.getAttribute('aria-pressed') === 'true' ? 'dark' : 'light';
+  setTheme(theme);
+  try { localStorage.setItem(themeKey, theme); } catch { /* Theme still works if storage is blocked. */ }
+});
+
+function setMobileMenu(open) {
+  workspaceMenu.setAttribute('aria-expanded', String(open));
+  viewsNav.classList.toggle('mobile-open', open);
+}
+workspaceMenu.addEventListener('click', () => setMobileMenu(workspaceMenu.getAttribute('aria-expanded') !== 'true'));
+viewsNav.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || workspaceMenu.getAttribute('aria-expanded') !== 'true') return;
+  setMobileMenu(false);
+  if (workspaceMenu.getClientRects().length) workspaceMenu.focus();
+});
 
 const labels = {
   facilities: 'Facilities',
@@ -63,7 +91,7 @@ let sim = { days: 14, demandMultiplier: 1, transitOffset: 0, dayOffset: 0 };
 const esc = x => String(x ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const panel = (title, body) => '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
 const table = (cols, rows) =>
-  '<div class="scroll"><table><thead><tr>' +
+  '<div class="scroll" role="region" tabindex="0" aria-label="' + esc(cols.slice(0, 2).join(" / ") + " table") + '"><table><thead><tr>' +
   cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') +
   '</tr></thead><tbody>' +
   rows.map(row => '<tr>' + row.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') +
@@ -117,11 +145,19 @@ function updateSessionChrome() {
     logoutBtn.classList.remove('hidden');
   }
 
+  workspacePill.className = 'badge ' + (workspace === 'simulation' ? 'badge-info' : 'badge-muted');
+  workspacePill.classList.toggle('hidden', !sessionInfo.authenticated);
+  const workspaceText = workspace === 'simulation' ? 'Simulation: synthetic data' : 'Operations: saved records';
+  if (workspacePill.textContent !== workspaceText) workspacePill.textContent = workspaceText;
+
   const showAdminSim = sessionInfo.authenticated && isAdmin();
   workspaceToggle.classList.toggle('hidden', !showAdminSim);
   workspaceToggle.textContent = workspace === 'simulation' ? 'Turn off simulation' : 'Turn on simulation';
   for (const b of simButtons) b.classList.toggle('hidden', !showAdminSim || (b.id === 'reset-db' && workspace !== 'simulation'));
-  viewsNav.classList.toggle('hidden', sessionInfo.authEnabled && !sessionInfo.authenticated);
+  const signedOut = sessionInfo.authEnabled && !sessionInfo.authenticated;
+  viewsNav.classList.toggle('hidden', signedOut);
+  workspaceMenu.classList.toggle('hidden', signedOut);
+  if (signedOut) setMobileMenu(false);
 }
 
 async function load() {
@@ -180,7 +216,7 @@ function renderLogin() {
 function renderChart(alert) {
   const before = alert.timeline;
   const after = alert.afterTimeline || before;
-  const w = 640;
+  const w = 520;
   const h = 165;
   const padL = 36;
   const padR = 14;
@@ -365,7 +401,7 @@ function decisionReport() {
       .map((q, i) => '<button type="button" class="chip" data-action="ask-chip" data-index="' + i + '" data-question="' + esc(q) + '">' + esc(q) + '</button>').join('') +
     '</div>' +
     '<form id="copilot-form" class="copilot-form">' +
-    '<input name="question" type="text" placeholder="Ask about a facility, medicine, expiry lot, or transfer decision…" maxlength="240" required>' +
+    '<label class="question-field" for="supply-question">Supply question<input id="supply-question" name="question" type="text" placeholder="Ask about a facility, medicine, expiry lot, or transfer decision…" maxlength="240" required></label>' +
     '<button type="submit" class="primary">Check inventory data</button>' +
     '</form>' +
     (copilotAnswer ? '<div class="copilot-reply">' + esc(copilotAnswer.answer) + '</div>' : '') +
@@ -699,7 +735,9 @@ function navigate(next, focusHeading = false) {
 document.querySelector('#views').addEventListener('click', e => {
   const v = e.target.closest('[data-view]');
   if (v && data && !busy) {
-    navigate(v.dataset.view);
+    const isMobile = workspaceMenu.getClientRects().length > 0;
+    setMobileMenu(false);
+    navigate(v.dataset.view, isMobile);
   }
 });
 

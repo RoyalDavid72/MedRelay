@@ -15,6 +15,7 @@
       <div><strong>MedRelay</strong><small>Supply planning</small></div>
     </div>
     <p class="sidebar-label">WORKSPACE</p>
+    <button type="button" id="workspace-menu" class="btn-subtle workspace-menu hidden" aria-controls="views" aria-expanded="false">Menu <span aria-hidden="true">&#9662;</span></button>
     <nav aria-label="Workspace" id="views">
       <button type="button" data-view="intelligence" aria-pressed="true"><span class="nav-icon" aria-hidden="true">&#9635;</span> Dashboard</button>
       <button type="button" data-view="records" aria-pressed="false"><span class="nav-icon" aria-hidden="true">&#9638;</span> Inventory</button>
@@ -30,6 +31,8 @@
       <span class="topbar-title">Supply network</span>
       <div class="sim-actions" aria-label="Simulation presets">
         <span id="session-pill" class="badge badge-muted">Local mode</span>
+        <span id="workspace-pill" class="badge badge-muted hidden" role="status"></span>
+        <button type="button" id="theme-switch" class="btn-subtle theme-switch" aria-pressed="false"><span aria-hidden="true">&#9788;</span> Light mode</button>
         <button type="button" id="workspace-toggle" class="btn-subtle hidden">Turn off simulation</button>
         <button type="button" id="load-three" class="btn-subtle hidden">Load 3-Facility Scenario</button>
         <button type="button" id="load-regional" class="btn-subtle hidden">Load Regional Network</button>
@@ -38,7 +41,7 @@
       </div>
     </div>
   </header>
-  <main id="main" class="shell">
+  <main id="main" class="shell" tabindex="-1">
     <section class="hero" id="hero">
       <svg class="hero-art" viewBox="0 0 410 240" fill="none" aria-hidden="true">
         <g stroke="#3778ae" opacity=".5">

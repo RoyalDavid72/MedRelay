@@ -174,6 +174,22 @@ test('three-facility scenario models X/Y/Z balances, expiry rescue, procurement,
   }
 });
 
+test('reproduces the judging walkthrough at normal transit and a four-day delay', () => {
+  const store = openStore(':memory:');
+  const referenceDate = '2026-12-05';
+  try {
+    loadScenario(store, 'three-facility', referenceDate);
+    const records = store.snapshot();
+    const normal = analyze(records, referenceDate);
+    const delayed = analyze(records, referenceDate, 14, null, { transitOffset: 4 });
+    assert.equal(normal.decisions.summaryMetrics.totalUnmetUnits, 78);
+    assert.equal(normal.decisions.summaryMetrics.unitsPreventedByTransfer, 78);
+    assert.equal(delayed.decisions.summaryMetrics.unitsPreventedByTransfer, 16);
+    assert.equal(delayed.decisions.summaryMetrics.remainingUncoveredUnits, 62);
+    assert.equal(delayed.simulation.readOnly, true);
+  } finally { store.db.close(); }
+});
+
 test('regional-network scenario loads and supports multi-facility analysis', () => {
   const s = openStore(':memory:');
   try {
