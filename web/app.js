@@ -82,6 +82,7 @@ let mode = 'intelligence';
 let kind = 'facilities';
 let data;
 let plan;
+let lookupMaps = { facilities: new Map(), products: new Map() };
 let auditEntries = [];
 let sessionInfo = { authEnabled: false, authenticated: true, role: 'admin', actor: 'local-admin' };
 let busy = false;
@@ -90,11 +91,11 @@ let sim = { days: 14, demandMultiplier: 1, transitOffset: 0, dayOffset: 0 };
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const panel = (title, body) => '<section class="panel"><h2>' + esc(title) + '</h2>' + body + '</section>';
-const table = (cols, rows) =>
-  '<div class="scroll" role="region" tabindex="0" aria-label="' + esc(cols.slice(0, 2).join(" / ") + " table") + '"><table><thead><tr>' +
+const table = (cols, rows, rowHeader = false) =>
+  '<div class="scroll" role="region" tabindex="0" aria-label="' + esc(cols.slice(0, 2).join(' / ') + ' table') + '"><table><thead><tr>' +
   cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') +
   '</tr></thead><tbody>' +
-  rows.map(row => '<tr>' + row.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') +
+  rows.map(row => '<tr>' + row.map((c, idx) => (rowHeader && idx === 0 ? '<th scope="row">' + c + '</th>' : '<td>' + c + '</td>')).join('') + '</tr>').join('') +
   '</tbody></table></div>';
 
 const button = (title, action, idx, cls = '') =>
@@ -174,13 +175,16 @@ async function load() {
   const [recRes, planRes, auditRes] = await Promise.all([api('records'), api(planQuery()), api('audit?limit=25')]);
   data = recRes;
   plan = planRes;
+  lookupMaps = {
+    facilities: new Map((data.records.facilities || []).map(x => [x.code, x.name + ' (' + x.code + ')'])),
+    products: new Map((data.records.products || []).map(x => [x.code, x.name + ' (' + x.code + ')']))
+  };
   auditEntries = auditRes.entries || [];
   render();
 }
 
 function label(group, code) {
-  const r = data?.records?.[group]?.find(x => x.code === code);
-  return r ? r.name + ' (' + r.code + ')' : code;
+  return lookupMaps[group]?.get(code) ?? code;
 }
 
 const fb = c => esc(label('facilities', c));
@@ -207,7 +211,8 @@ function renderLogin() {
     'Sign in to MedRelay',
     '<p class="muted">This deployment is protected by role-based access keys (Admin, Operator, or Viewer).</p>' +
     '<form id="login-form" class="copilot-form">' +
-    '<input name="accessKey" type="password" placeholder="Enter access key…" autocomplete="current-password" required>' +
+    '<label class="sr-only" for="login-access-key">Access key</label>' +
+    '<input id="login-access-key" name="accessKey" type="password" placeholder="Enter access key…" autocomplete="current-password" required>' +
     '<button type="submit" class="primary">Sign in</button>' +
     '</form>'
   );
@@ -288,7 +293,7 @@ function renderMatrix() {
   return panel(
     'Cross-facility inventory & risk matrix',
     '<p class="muted">Real-time stock visibility across all healthcare facilities, showing usable unreserved units, days of cover, and planned movements.</p>' +
-    table(cols, rows)
+    table(cols, rows, true)
   );
 }
 

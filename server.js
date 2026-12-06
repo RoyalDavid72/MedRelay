@@ -81,9 +81,21 @@ function validateHostAndOrigin(req) {
   }
 }
 
+function loadStaticAssets() {
+  const cache = new Map();
+  for (const [route, [file, type]] of Object.entries(webFiles)) {
+    cache.set(route, {
+      contentType: type + '; charset=utf-8',
+      body: fs.readFileSync(path.join(__dirname, file))
+    });
+  }
+  return cache;
+}
+
 function createServer(operationalStore, { clock = today, auth = createAuth(), sandboxSeed } = {}) {
   const simulationStore = openStore(':memory:');
   if (sandboxSeed) loadScenario(simulationStore, sandboxSeed, clock());
+  const staticAssets = loadStaticAssets();
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -107,10 +119,10 @@ function createServer(operationalStore, { clock = today, auth = createAuth(), sa
 
       validateHostAndOrigin(req);
 
-      if (req.method === 'GET' && webFiles[route]) {
-        const [file, type] = webFiles[route];
-        res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
-        return res.end(fs.readFileSync(path.join(__dirname, file)));
+      if (req.method === 'GET' && staticAssets.has(route)) {
+        const asset = staticAssets.get(route);
+        res.writeHead(200, { 'Content-Type': asset.contentType });
+        return res.end(asset.body);
       }
 
       if (req.method === 'GET' && route === '/api/auth/status') {
@@ -128,8 +140,19 @@ function createServer(operationalStore, { clock = today, auth = createAuth(), sa
         if (!auth.enabled) {
           return json(200, { authEnabled: false, authenticated: true, role: 'admin', actor: 'local-admin' });
         }
+        const clientKey = req.socket?.remoteAddress || 'unknown';
+        const limit = auth.checkLoginRateLimit(clientKey);
+        if (!limit.allowed) {
+          return json(429, { error: 'Too many failed login attempts. Try again later.' }, {
+            'Retry-After': String(limit.retryAfterSeconds)
+          });
+        }
         const matched = auth.matchKey(typeof b.accessKey === 'string' ? b.accessKey.trim() : '');
-        if (!matched) fail('Invalid access key.', 401);
+        if (!matched) {
+          auth.recordLoginFailure(clientKey);
+          fail('Invalid access key.', 401);
+        }
+        auth.clearLoginFailures(clientKey);
         const token = auth.signSession(matched);
         operationalStore.logAudit({ actor: matched.actor, role: matched.role, action: 'auth.login', detail: 'Session authenticated' });
         return json(200, { authEnabled: true, authenticated: true, ...matched }, {

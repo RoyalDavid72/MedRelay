@@ -4,8 +4,8 @@ const crypto = require('node:crypto');
 const ROLE_LEVEL = { viewer: 1, operator: 2, admin: 3 };
 const COOKIE_NAME = 'medrelay_session';
 
-function sha256(v) {
-  return crypto.createHash('sha256').update(String(v)).digest();
+function sha256(value) {
+  return crypto.createHash('sha256').update(String(value)).digest();
 }
 
 function safeEqual(a, b) {
@@ -17,24 +17,73 @@ function parseCookies(header) {
   for (const part of String(header || '').split(';')) {
     const idx = part.indexOf('=');
     if (idx <= 0) continue;
-    const k = part.slice(0, idx).trim();
-    const v = part.slice(idx + 1).trim();
-    if (k) out[k] = decodeURIComponent(v);
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        out[key] = decodeURIComponent(val);
+      } catch {
+        out[key] = val;
+      }
+    }
   }
   return out;
 }
 
+/**
+ * Creates role-based authentication and bounded login rate-limiting helpers.
+ */
 function createAuth(config = {}) {
-  const openAccess = config.openAccess ?? process.env.MEDRELAY_OPEN_ACCESS === 'true';
-  const adminKey = openAccess ? (config.adminKey ?? '').trim() : (config.adminKey ?? process.env.MEDRELAY_ADMIN_KEY ?? '').trim();
-  const operatorKey = openAccess ? (config.operatorKey ?? '').trim() : (config.operatorKey ?? process.env.MEDRELAY_OPERATOR_KEY ?? '').trim();
-  const viewerKey = openAccess ? (config.viewerKey ?? '').trim() : (config.viewerKey ?? process.env.MEDRELAY_VIEWER_KEY ?? '').trim();
-  const enabled = Boolean(adminKey || operatorKey || viewerKey);
+  const openAccess = typeof config.openAccess === 'boolean'
+    ? config.openAccess
+    : String(config.openAccess ?? process.env.MEDRELAY_OPEN_ACCESS ?? '').trim().toLowerCase() === 'true';
+  const adminKey = openAccess ? '' : (config.adminKey ?? process.env.MEDRELAY_ADMIN_KEY ?? '').trim();
+  const operatorKey = openAccess ? '' : (config.operatorKey ?? process.env.MEDRELAY_OPERATOR_KEY ?? '').trim();
+  const viewerKey = openAccess ? '' : (config.viewerKey ?? process.env.MEDRELAY_VIEWER_KEY ?? '').trim();
+  const enabled = !openAccess && Boolean(adminKey || operatorKey || viewerKey);
   const secret = (config.sessionSecret ?? process.env.SESSION_SECRET ?? '').trim() ||
     crypto.createHash('sha256').update([adminKey, operatorKey, viewerKey, 'medrelay-session'].join('|')).digest('hex');
 
+  const maxAttempts = Math.max(1, Number(config.maxLoginAttempts ?? 10));
+  const windowMs = Math.max(1000, Number(config.loginWindowMs ?? 300000));
+  const loginAttempts = new Map();
+
+  function pruneExpiredAttempts(now) {
+    if (loginAttempts.size <= 500) return;
+    for (const [ip, entry] of loginAttempts) {
+      if (now >= entry.resetAt) loginAttempts.delete(ip);
+    }
+  }
+
+  function checkLoginRateLimit(clientKey, now = Date.now()) {
+    const entry = loginAttempts.get(clientKey);
+    if (!entry) return { allowed: true, retryAfterSeconds: 0 };
+    if (now >= entry.resetAt) {
+      loginAttempts.delete(clientKey);
+      return { allowed: true, retryAfterSeconds: 0 };
+    }
+    if (entry.count >= maxAttempts) {
+      return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  function recordLoginFailure(clientKey, now = Date.now()) {
+    pruneExpiredAttempts(now);
+    const entry = loginAttempts.get(clientKey);
+    if (!entry || now >= entry.resetAt) {
+      loginAttempts.set(clientKey, { count: 1, resetAt: now + windowMs });
+      return;
+    }
+    entry.count += 1;
+  }
+
+  function clearLoginFailures(clientKey) {
+    loginAttempts.delete(clientKey);
+  }
+
   function matchKey(candidate) {
-    if (!candidate) return null;
+    if (!candidate || !enabled) return null;
     if (adminKey && safeEqual(candidate, adminKey)) return { role: 'admin', actor: 'admin' };
     if (operatorKey && safeEqual(candidate, operatorKey)) return { role: 'operator', actor: 'operator' };
     if (viewerKey && safeEqual(candidate, viewerKey)) return { role: 'viewer', actor: 'viewer' };
@@ -89,7 +138,17 @@ function createAuth(config = {}) {
     return `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${isHttps ? '; Secure' : ''}`;
   }
 
-  return { enabled, authenticate, matchKey, signSession, hasRole, cookieHeader };
+  return {
+    enabled,
+    authenticate,
+    matchKey,
+    signSession,
+    hasRole,
+    cookieHeader,
+    checkLoginRateLimit,
+    recordLoginFailure,
+    clearLoginFailures
+  };
 }
 
 module.exports = { createAuth };

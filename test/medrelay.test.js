@@ -426,6 +426,23 @@ test('healthz, role-based auth, audit log, and backup/restore work end-to-end', 
     const auditJson = await auditRes.json();
     assert.ok(auditJson.entries.some(e => e.action === 'backup.restore'));
     assert.ok(auditJson.entries.some(e => e.action === 'record.save' && e.actor === 'operator'));
+
+    // Repeated failed logins trigger rate limiting (429 + Retry-After)
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const r = await fetch(url + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessKey: 'wrong-key' })
+      });
+      assert.equal(r.status, 401);
+    }
+    const throttled = await fetch(url + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessKey: 'adm-secret-1' })
+    });
+    assert.equal(throttled.status, 429);
+    assert.ok(Number(throttled.headers.get('retry-after')) >= 1);
   } finally {
     if (server.listening) await new Promise(r => server.close(r));
     store.db.close();
