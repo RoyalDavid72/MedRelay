@@ -39,6 +39,8 @@ test('MEDRELAY_OPEN_ACCESS=true disables login even when env keys exist', () => 
     const auth = createAuth();
     assert.equal(auth.enabled, false);
     assert.equal(auth.authenticate({ headers: {} }).role, 'admin');
+    assert.equal(createAuth({ adminKey: 'explicit-test-key' }).enabled, true);
+    assert.equal(createAuth({ openAccess: true, adminKey: 'explicit-test-key' }).enabled, false);
   } finally {
     if (prevOpen === undefined) delete process.env.MEDRELAY_OPEN_ACCESS; else process.env.MEDRELAY_OPEN_ACCESS = prevOpen;
     if (prevAdmin === undefined) delete process.env.MEDRELAY_ADMIN_KEY; else process.env.MEDRELAY_ADMIN_KEY = prevAdmin;

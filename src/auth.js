@@ -34,13 +34,19 @@ function parseCookies(header) {
  * Creates role-based authentication and bounded login rate-limiting helpers.
  */
 function createAuth(config = {}) {
-  const openAccess = typeof config.openAccess === 'boolean'
-    ? config.openAccess
-    : String(config.openAccess ?? process.env.MEDRELAY_OPEN_ACCESS ?? '').trim().toLowerCase() === 'true';
-  const adminKey = openAccess ? '' : (config.adminKey ?? process.env.MEDRELAY_ADMIN_KEY ?? '').trim();
-  const operatorKey = openAccess ? '' : (config.operatorKey ?? process.env.MEDRELAY_OPERATOR_KEY ?? '').trim();
-  const viewerKey = openAccess ? '' : (config.viewerKey ?? process.env.MEDRELAY_VIEWER_KEY ?? '').trim();
-  const enabled = !openAccess && Boolean(adminKey || operatorKey || viewerKey);
+  const envOpenAccess = String(process.env.MEDRELAY_OPEN_ACCESS ?? '').trim().toLowerCase() === 'true';
+  const explicitOpenAccess = config.openAccess !== undefined
+    ? (typeof config.openAccess === 'boolean' ? config.openAccess : String(config.openAccess).trim().toLowerCase() === 'true')
+    : false;
+  const resolveKey = (configVal, envName) => {
+    if (explicitOpenAccess) return '';
+    if (configVal !== undefined) return String(configVal).trim();
+    return envOpenAccess ? '' : String(process.env[envName] ?? '').trim();
+  };
+  const adminKey = resolveKey(config.adminKey, 'MEDRELAY_ADMIN_KEY');
+  const operatorKey = resolveKey(config.operatorKey, 'MEDRELAY_OPERATOR_KEY');
+  const viewerKey = resolveKey(config.viewerKey, 'MEDRELAY_VIEWER_KEY');
+  const enabled = Boolean(adminKey || operatorKey || viewerKey);
   const secret = (config.sessionSecret ?? process.env.SESSION_SECRET ?? '').trim() ||
     crypto.createHash('sha256').update([adminKey, operatorKey, viewerKey, 'medrelay-session'].join('|')).digest('hex');
 
